@@ -551,7 +551,7 @@ function prRouteImage(points){
  if(!route.length){const e=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><rect width="100%" height="100%" fill="#dcecf0"/><text x="900" y="490" text-anchor="middle" font-family="sans-serif" fill="#0F1425">Sin coordenadas GPS registradas</text></svg>`;return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(e)}
  // Match the flight-deck Mercator projection, preserve scale/aspect and center the route's exact GPS bounding box.
  const xy=route.map(p=>[p.lon*Math.PI/180,mercY(p.lat)]),minX=Math.min(...xy.map(p=>p[0])),maxX=Math.max(...xy.map(p=>p[0])),minY=Math.min(...xy.map(p=>p[1])),maxY=Math.max(...xy.map(p=>p[1]));
- const cx=(minX+maxX)/2,cy=(minY+maxY)/2,innerW=W-2*pad,innerH=H-2*pad,centerLat=Math.atan(Math.sinh(cy)),minExtentX=4/(3440.069*Math.max(.01,Math.cos(centerLat))),scale=Math.min(innerW/Math.max(maxX-minX,minExtentX,1e-7),innerH/Math.max(maxY-minY,1e-7));
+ const cx=(minX+maxX)/2,cy=(minY+maxY)/2,innerW=W-2*pad,innerH=H-2*pad,centerLat=Math.atan(Math.sinh(cy)),MIN_PDF_SCALE_NM=2,METERS_PER_NM=1852,earthRadiusNm=6371008.8/METERS_PER_NM,cosLat=Math.max(.01,Math.cos(centerLat)),maxBarPx=124,minExtentX=(MIN_PDF_SCALE_NM*innerW)/(maxBarPx*earthRadiusNm*cosLat),scale=Math.min(innerW/Math.max(maxX-minX,minExtentX,1e-7),innerH/Math.max(maxY-minY,1e-7));
  const halfX=innerW/(2*scale),halfY=innerH/(2*scale),bounds={minX:cx-halfX,maxX:cx+halfX,minY:cy-halfY,maxY:cy+halfY};
  const project=(lon,lat)=>[W/2+(lon*Math.PI/180-cx)*scale,H/2-(mercY(lat)-cy)*scale];
  const inBounds=([lon,lat])=>{const x=lon*Math.PI/180,y=mercY(lat);return x>=bounds.minX-.15&&x<=bounds.maxX+.15&&y>=bounds.minY-.15&&y<=bounds.maxY+.15};
@@ -577,7 +577,7 @@ function prRouteImage(points){
  }
  const start=px([route[0].lon,route[0].lat]),end=px([route.at(-1).lon,route.at(-1).lat]);
  const label=(q,text,color,dx,dy)=>{const x=Math.max(14,Math.min(W-160,q[0]+dx)),y=Math.max(38,Math.min(H-20,q[1]+dy));return `<circle cx="${q[0]}" cy="${q[1]}" r="10" fill="${color}" stroke="#fff" stroke-width="4"/><rect x="${x}" y="${y-27}" width="142" height="31" rx="4" fill="${color}"/><text x="${x+10}" y="${y-6}" font-family="Arial,sans-serif" font-weight="700" font-size="16" fill="#fff">${text}</text>`};
- const pxPerNm=scale/(3440.069*Math.max(.01,Math.cos(centerLat))),unitPerNm={NM:1,km:1.852,mi:1.150779448}[selectedUnits.dist]||1,pxPerUnit=pxPerNm/unitPerNm,maxBarPx=124,bar=niceScaleDistance(maxBarPx/pxPerUnit),barpx=bar*pxPerUnit,bx=W-pad-150,by=H-pad-18;
+ const pxPerNm=scale/(earthRadiusNm*cosLat),unitPerNm={NM:1,km:1.852,mi:1.150779448}[selectedUnits.dist]||1,pxPerUnit=pxPerNm/unitPerNm,bar=Math.max(MIN_PDF_SCALE_NM*unitPerNm,niceScaleDistance(maxBarPx/pxPerUnit)),barpx=bar*pxPerUnit,bx=W-pad-150,by=H-pad-18;
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Cartografía vectorial detallada de la aplicación con ruta GPS exacta, ${route.length} puntos"><defs><clipPath id="mapclip"><rect x="1" y="1" width="${W-2}" height="${H-2}"/></clipPath></defs><rect width="${W}" height="${H}" fill="#dcecf0"/><g clip-path="url(#mapclip)"><g>${land}</g><g>${admin}${lakes}${urban}${roads}${rivers}</g>${cities}${airports}<g>${routeParts.join('')}</g>${label(start,'INICIO','#0F1425',14,-17)}${label(end,'FIN','#F97114',14,-17)}${timeMarkers.join('')}<g transform="translate(${W-63},48)" fill="#0F1425"><path d="M0 43 15 3 30 43 15 34Z"/><text x="15" y="0" text-anchor="middle" font-family="Arial" font-size="18" font-weight="bold">N</text></g><g class="pr-map-scale" transform="translate(${bx},${by})"><path d="M0 0h${barpx}m0 -8v16M0 -8v16" fill="none" stroke="#0F1425" stroke-width="4"/><text x="${barpx/2}" y="-10" text-anchor="middle" font-family="monospace" font-size="16" fill="#0F1425">${scaleLabel(bar)} ${selectedUnits.dist}</text></g></g><rect x="1" y="1" width="${W-2}" height="${H-2}" fill="none" stroke="#71818a" stroke-width="2"/></svg>`;
  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
@@ -639,4 +639,5 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   });
 }
 </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"8607d2a720d14b038279025b2b5a82e5","spa":2}' crossorigin="anonymous"></script>
 </body></html>
